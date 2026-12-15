@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screen review board</title>
+<style>
+  :root {
+    --bg: #f6f6f3; --card: #ffffff; --ink: #17171a; --soft: #6b6b72; --line: #e6e6e1;
+    --accent: #7cc0ff; --ok: #2f9e6b; --fix: #d9534f; --ask: #c98a12;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: rgba(246,246,243,.88);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1240px; margin: 0 auto; padding: 18px 28px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 20px; letter-spacing: -.01em; margin: 0; }
+  .sub { color: var(--soft); font-size: 13px; }
+  .grow { flex: 1; }
+  .progress { font-size: 13px; color: var(--soft); }
+  .progress b { color: var(--ink); }
+  .filters { display: flex; gap: 6px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+  button:hover { border-color: #cfcfc8; }
+  button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #0b2540; font-weight: 600; }
+  main { max-width: 1240px; margin: 0 auto; padding: 32px 28px 80px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 28px; }
+  .screen { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .screen.hidden { display: none; }
+  .head { display: flex; gap: 10px; align-items: baseline; }
+  .num { font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+  .title { font-weight: 600; }
+  .caption { color: var(--soft); font-size: 13px; margin-top: -6px; }
+  .frame { background: #111; border-radius: 26px; padding: 7px; align-self: center; width: 100%; max-width: 230px; }
+  .frame img { display: block; width: 100%; border-radius: 20px; background: #fff; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 13px; padding: 5px 11px; }
+  .chip.on[data-s="ok"] { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .chip.on[data-s="fix"] { background: var(--fix); border-color: var(--fix); color: #fff; }
+  .chip.on[data-s="ask"] { background: var(--ask); border-color: var(--ask); color: #fff; }
+  textarea { font: inherit; font-size: 14px; width: 100%; min-height: 78px; resize: vertical;
+    border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fcfcfa; color: var(--ink); }
+  textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff;
+    padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  @media (max-width: 600px) { .bar, main { padding-left: 16px; padding-right: 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div>
+      <h1 id="title"></h1>
+      <div class="sub" id="subtitle"></div>
+    </div>
+    <div class="grow"></div>
+    <div class="progress" id="progress"></div>
+    <div class="filters" role="group" aria-label="Show">
+      <button class="on" data-f="all">All</button>
+      <button data-f="fix">Fix</button>
+      <button data-f="ask">Questions</button>
+      <button data-f="open">Not reviewed</button>
+    </div>
+    <button class="primary" id="copy">Copy notes</button>
+  </div>
+</header>
+<main id="board"></main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ------------------------------------------------------------------
+   EDIT THIS: the flow under review. Screens appear in this order.
+   src can be an image URL, a data: URL, or left empty to draw a
+   placeholder. This sample is a made-up app called Tidepool.
+------------------------------------------------------------------- */
+const REVIEW = {
+  title: "Tidepool onboarding",
+  subtitle: "Review the first-run flow, one note per screen",
+  screens: [
+    { title: "Welcome", caption: "First screen after install", src: "" },
+    { title: "Pick your beach", caption: "Search with a map below", src: "" },
+    { title: "Lesson times", caption: "Tide windows for this week", src: "" },
+    { title: "Notifications", caption: "Ask before the system prompt", src: "" },
+    { title: "Done", caption: "Lands on today's tides", src: "" }
+  ]
+};
+
+/* ------------------------------------------------------------------
+   The board itself. No need to edit below this line.
+------------------------------------------------------------------- */
+const STATUS = [["ok", "Looks good"], ["fix", "Fix"], ["ask", "Question"]];
+const KEY = "review-board:" + REVIEW.title;
+let state = load();
+let filter = "all";
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage may be blocked */ }
+}
+function placeholder(i, title) {
+  const hue = (200 + i * 23) % 360;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844">
+    <rect width="390" height="844" fill="#fbfbf9"/>
+    <rect x="24" y="96" width="220" height="28" rx="8" fill="hsl(${hue},55%,30%)"/>
+    <rect x="24" y="140" width="300" height="14" rx="7" fill="#d9d9d3"/>
+    <rect x="24" y="164" width="250" height="14" rx="7" fill="#d9d9d3"/>
+    <rect x="24" y="220" width="342" height="300" rx="22" fill="hsl(${hue},70%,88%)"/>
+    <rect x="24" y="560" width="342" height="64" rx="16" fill="#efefea"/>
+    <rect x="24" y="640" width="342" height="64" rx="16" fill="#efefea"/>
+    <rect x="24" y="756" width="342" height="56" rx="28" fill="hsl(${hue},70%,45%)"/>
+    <text x="195" y="380" text-anchor="middle" font-family="sans-serif" font-size="22" fill="hsl(${hue},40%,30%)">${title}</text>
+  </svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function render() {
+  document.getElementById("title").textContent = REVIEW.title;
+  document.getElementById("subtitle").textContent = REVIEW.subtitle;
+  const board = document.getElementById("board");
+  board.innerHTML = REVIEW.screens.map((s, i) => {
+    const st = state[i] || {};
+    return `<article class="screen" data-i="${i}">
+      <div class="head"><span class="num">${String(i + 1).padStart(2, "0")}</span><span class="title">${esc(s.title)}</span></div>
+      ${s.caption ? `<div class="caption">${esc(s.caption)}</div>` : ""}
+      <div class="frame"><img alt="${esc(s.title)} screen" src="${s.src ? esc(s.src) : placeholder(i, esc(s.title))}"></div>
+      <div class="chips">${STATUS.map(([k, label]) =>
+        `<button class="chip${st.status === k ? " on" : ""}" data-s="${k}" aria-pressed="${st.status === k}">${label}</button>`).join("")}</div>
+      <textarea placeholder="Note for this screen" aria-label="Note for ${esc(s.title)}">${esc(st.note || "")}</textarea>
+    </article>`;
+  }).join("");
+  applyFilter();
+  progress();
+}
+function progress() {
+  const done = REVIEW.screens.filter((_, i) => state[i] && state[i].status).length;
+  document.getElementById("progress").innerHTML = `<b>${done}</b> of ${REVIEW.screens.length} reviewed`;
+}
+function applyFilter() {
+  document.querySelectorAll(".screen").forEach(el => {
+    const st = state[el.dataset.i] || {};
+    const show = filter === "all" || (filter === "open" ? !st.status : st.status === filter);
+    el.classList.toggle("hidden", !show);
+  });
+}
+function markdown() {
+  const lines = [`# ${REVIEW.title}: review notes`, ""];
+  REVIEW.screens.forEach((s, i) => {
+    const st = state[i] || {};
+    const label = (STATUS.find(([k]) => k === st.status) || [null, "Not reviewed"])[1];
+    lines.push(`## ${i + 1}. ${s.title} (${label})`);
+    lines.push(st.note ? st.note.trim() : "_No note._");
+    lines.push("");
+  });
+  return lines.join("\n");
+}
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+document.getElementById("board").addEventListener("click", e => {
+  const chip = e.target.closest(".chip"); if (!chip) return;
+  const i = chip.closest(".screen").dataset.i;
+  state[i] = state[i] || {};
+  state[i].status = state[i].status === chip.dataset.s ? undefined : chip.dataset.s;
+  save(); render();
+});
+document.getElementById("board").addEventListener("input", e => {
+  if (e.target.tagName !== "TEXTAREA") return;
+  const i = e.target.closest(".screen").dataset.i;
+  state[i] = state[i] || {}; state[i].note = e.target.value; save();
+});
+document.querySelector(".filters").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll(".filters button").forEach(x => x.classList.toggle("on", x === b));
+  applyFilter();
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  const text = markdown();
+  try { await navigator.clipboard.writeText(text); toast("Notes copied as Markdown"); }
+  catch (e) {
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand("copy"); ta.remove(); toast("Notes copied as Markdown");
+  }
+});
+render();
+</script>
+</body>
+</html>
