@@ -1,8 +1,10 @@
 # meeting-to-prd
 
-Four Claude skills that take a product from a recorded call to a build an agent can start, and back again when the next call changes the plan.
+**A PRD rarely dies at the kickoff. It dies at the second call.**
 
-For: product designers, PMs and founders who run their product through calls and build with Claude Code or claude.ai.
+The next call changes a price, a screen or a deadline, nobody updates the doc, and your agent builds last week's plan. These four Claude skills keep the PRD alive. A recorded call becomes a PRD. Every later call shows exactly what it changes in it. The agent gets your design rules before it touches a screen. A handoff note lets a fresh session pick up where the last one stopped.
+
+For product designers, PMs and founders who run their product through calls and build with Claude Code or claude.ai.
 
 ```
 call ──▶ prd-from-call ──▶ PRD ──▶ design-brief ──▶ agent builds
@@ -10,6 +12,8 @@ call ──▶ prd-from-call ──▶ PRD ──▶ design-brief ──▶ agen
 next call ──▶ prd-impact ───┘                         ▼
                                               handoff ──▶ next session
 ```
+
+See it work first: [`examples/tidepool`](examples/tidepool) walks a made-up swim app through two calls, a PRD, an impact check, a brief and a handoff.
 
 ## Start in two minutes
 
@@ -43,6 +47,8 @@ Put your PRD template in your project (or a Notion page) and say "use my templat
 
 ## Credits
 
-Made by [Nastia Gritsay](https://github.com/angritsay). It started as a small server that joined Granola, Claude and Notion; connectors made the server unnecessary, so the method now lives in skills.
+Made by [Nastia Gritsay](https://github.com/angritsay), a product designer who builds with AI agents. In April 2026 I ran this on my own small server that joined Granola, Claude and Notion. Then connectors made the server unnecessary, so the method now lives in skills you can copy in a minute.
+
+If it saves you a rewrite, a ⭐ helps other designers find it. More kits like this: [my GitHub](https://github.com/angritsay).
 
 Code under MIT, written method under CC BY 4.0. See `LICENSE` and `LICENSE-docs.md`.
